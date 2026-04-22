@@ -1,0 +1,89 @@
+framework: ray_train
+ray:
+  version: '2.54.1'
+  dashboard:
+    host: '0.0.0.0'
+  ports:
+    - name: gcs-server
+      port: 6379
+    - name: client
+      port: 10001
+    - name: dashboard
+      port: 8265
+  resources:
+    requests:
+      cpu: 300m 
+    limits:
+      cpu: 2
+  runtime_env_yaml:
+    runtimeEnvYAML: |
+      pip:
+        - datasets==4.8.4
+        - peft==0.18.1
+        - tensorboard==2.20.0
+        - sentencepiece==0.2.1
+        - wandb==0.23.0
+        - mpi4py==4.1.1
+        - transformers==5.5.0
+        - liger-kernel==0.7.0
+        - torchao==0.17.0
+image:
+image_pull_policy: Always
+ebs:
+  storage: 200Gi
+  mount_path: /tmp
+resources:
+  requests:
+    "nvidia.com/gpu": 8
+    "vpc.amazonaws.com/efa": 4
+  limits:
+    "nvidia.com/gpu": 8 
+    "vpc.amazonaws.com/efa": 4 
+  nnodes: 2 
+  node_type: 'p4d.24xlarge' 
+tolerations:
+  - key: "nvidia.com/gpu"
+    operator: "Exists"
+    effect: "NoSchedule"
+pre_script:
+    - mkdir -p $HOME/logs/$HOSTNAME
+    - PROCESS_LOG=$HOME/logs/$HOSTNAME/fine_tune.log
+    - cd $SCRIPTS_DIR
+train:
+  env:
+    - name: HOME
+      value: "/efs/home/{{ .Release.Name }}"
+    - name: MODEL_PATH
+      value: "/fsx/pretrained-models/Qwen/Qwen3-14B"
+    - name: NCCL_SOCKET_IFNAME 
+      value: "^lo,docker0"
+    - name: NCCL_DEBUG
+      value: "WARN"
+    - name: FI_EFA_USE_DEVICE_RDMA
+      value: "1"
+    - name: FI_PROVIDER
+      value: "efa"
+    - name: FI_EFA_FORK_SAFE
+      value: "1"
+    - name: RDMAV_FORK_SAFE
+      value: "1"
+    - name: TRITON_CACHE_DIR
+      value: /tmp
+    - name: XDG_CACHE_HOME
+      value: /tmp
+    - name: SCRIPTS_DIR
+      value: /etc/framework-scripts
+  command:
+    - python
+  args:
+    - text/ray_train_sft.py
+    - --hf_model_id="Qwen/Qwen3-14B"
+    - --model_path=$MODEL_PATH
+    - --per_device_train_batch_size=2
+    - --per_device_eval_batch_size=2
+    - --gradient_accumulation_steps=2
+    - --eval_steps=10
+    - --max_eval_samples=64
+    - --early_stopping_threshold=0.0001
+    - --early_stopping_patience=3
+    - '2>&1 | tee $PROCESS_LOG' 

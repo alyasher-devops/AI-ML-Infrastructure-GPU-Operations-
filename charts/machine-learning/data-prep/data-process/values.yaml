@@ -1,0 +1,20 @@
+image:
+pvc:
+  - name: pv-fsx
+    mount_path: /fsx
+  - name: pv-efs
+    mount_path: /efs
+ebs: {}
+git:
+  repo_url:
+  branch:
+  commit:
+pre_script: []
+post_script: []
+process:
+  env: []
+  command: []
+  args: []
+resources:
+  requests: {}
+  limits: {}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kagent-agent
+description: Helm chart for deploying BYO (Bring Your Own) agents on kagent
+type: application
+version: 0.1.1
+appVersion: "0.1.1"
